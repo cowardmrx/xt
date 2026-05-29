@@ -10,19 +10,19 @@ import (
 	"os"
 )
 
-// Response
-// @description: 接口返回值
+// Response defines the standard API response interface.
 type Response interface {
-	Result(code int, data any, msg, err string)           // 手动组装返回结果
-	Ok()                                                  // 返回无数据的成功
-	OkWithMessage(message string)                         // 返回自定义成功的消息
-	OkWithData(data any)                                  // 自定义内容的成功返回
-	OkDetailed(data any, message string)                  // 自定义消息和内容的成功返回
-	Fail()                                                // 返回默认失败
-	FailWithMessage(message string)                       // 返回默认状态码自定义消息的失败
-	FailWithError(msg string, err error)                  // 返回自定义消息和内容的失败
-	FailWithErrorAndCode(msg string, err error, code int) // 返回自定义消息和内容以及错误代码的失败
-	FailWithMessageAndCode(message string, code int)      // 返回自定义消息和状态码的失败
+	SetHeader(k, v string) Response
+	Result(code int, data any, msg, err string)
+	Ok()
+	OkWithMessage(message string)
+	OkWithData(data any)
+	OkDetailed(data any, message string)
+	Fail()
+	FailWithMessage(message string)
+	FailWithError(msg string, err error)
+	FailWithErrorAndCode(msg string, err error, code int)
+	FailWithMessageAndCode(message string, code int)
 }
 
 // 返回数据包装
@@ -43,7 +43,7 @@ const (
 	SUCCESS = http.StatusOK
 )
 
-// R 工厂函数
+// R creates a Response for the given multi-tenant context, setting tenant headers automatically.
 func R(ctx *MultiTenantContext) Response {
 	x := ctx.Context
 	x.Header("Tenant-Id", ctx.TenantInfo.Id)                                                           // 租户Id
@@ -57,18 +57,14 @@ func R(ctx *MultiTenantContext) Response {
 	return &resp{ctx: x}
 }
 
-// SetHeader
-// @description: 设置响应头
-// @receiver r
-// @param k
-// @param v
-func (r *resp) SetHeader(k, v string) *resp {
+// SetHeader sets a custom response header.
+func (r *resp) SetHeader(k, v string) Response {
 	r.ctx.Header(k, v)
 	return r
 }
 
-// Result 手动组装返回结果
-func (r resp) Result(code int, data any, msg, err string) {
+// Result assembles and sends a JSON response.
+func (r *resp) Result(code int, data any, msg, err string) {
 	respData := responseData{
 		Code:   code,
 		Data:   data,
@@ -76,62 +72,59 @@ func (r resp) Result(code int, data any, msg, err string) {
 		ErrMsg: err,
 	}
 
-	go func() {
-		// 异步处理一下要不要打印返回数据
-		if os.Getenv("SHOW_RESP_DATA") == "true" {
-			bs, er := json.Marshal(respData)
-			if er != nil {
-				log.Printf("返回数据序列化失败: %s", er.Error())
-			} else {
-				log.Printf("返回数据: %s", string(bs))
-			}
+	if os.Getenv("SHOW_RESP_DATA") == "true" {
+		bs, er := json.Marshal(respData)
+		if er != nil {
+			log.Printf("返回数据序列化失败: %s", er.Error())
+		} else {
+			log.Printf("返回数据: %s", string(bs))
 		}
-	}()
+	}
 
 	r.ctx.JSON(code, respData)
 }
 
-// Ok 返回无数据的成功
-func (r resp) Ok() {
+// Ok sends a success response with no data.
+func (r *resp) Ok() {
 	r.Result(SUCCESS, nil, "操作成功", "")
 }
 
-// OkWithMessage 返回自定义成功的消息
-func (r resp) OkWithMessage(message string) {
+// OkWithMessage sends a success response with a custom message.
+func (r *resp) OkWithMessage(message string) {
 	r.Result(SUCCESS, nil, message, "")
 }
 
-// OkWithData 自定义内容的成功返回
-func (r resp) OkWithData(data any) {
+// OkWithData sends a success response with data.
+func (r *resp) OkWithData(data any) {
 	r.Result(SUCCESS, data, "操作成功", "")
 }
 
-// OkDetailed 自定义消息和内容的成功返回
-func (r resp) OkDetailed(data any, message string) {
+// OkDetailed sends a success response with data and a custom message.
+func (r *resp) OkDetailed(data any, message string) {
 	r.Result(SUCCESS, data, message, "")
 }
 
-// Fail 返回默认失败
-func (r resp) Fail() {
+// Fail sends a default failure response.
+func (r *resp) Fail() {
 	r.Result(ERROR, nil, "操作失败", "")
 }
 
-// FailWithMessage 返回默认状态码自定义消息的失败
-func (r resp) FailWithMessage(message string) {
+// FailWithMessage sends a failure response with a custom message.
+func (r *resp) FailWithMessage(message string) {
 	r.Result(ERROR, nil, message, "")
 }
 
-// FailWithError 返回自定义消息和内容的失败
-func (r resp) FailWithError(msg string, err error) {
+// FailWithError sends a failure response with a message and error detail.
+func (r *resp) FailWithError(msg string, err error) {
 	r.Result(ERROR, nil, msg, err.Error())
 }
 
-// FailWithErrorAndCode 返回自定义消息和内容以及错误代码的失败
-func (r resp) FailWithErrorAndCode(msg string, err error, code int) {
+// FailWithErrorAndCode sends a failure response with a message, error detail, and custom status code.
+func (r *resp) FailWithErrorAndCode(msg string, err error, code int) {
 	r.Result(code, nil, msg, err.Error())
 }
 
-// FailWithMessageAndCode 返回自定义消息和状态码的失败
-func (r resp) FailWithMessageAndCode(message string, code int) {
+// FailWithMessageAndCode sends a failure response with a custom message and status code.
+func (r *resp) FailWithMessageAndCode(message string, code int) {
 	r.Result(code, nil, message, "")
 }

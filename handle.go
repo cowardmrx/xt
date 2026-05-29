@@ -5,26 +5,32 @@ import (
 	"net/http"
 )
 
-// GinHandler Gin处理器
+// GinHandler wraps a MultiTenantHandlerFunc into a standard gin.HandlerFunc.
 func GinHandler(handler MultiTenantHandlerFunc) gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		mc := new(MultiTenantContext)
 		mc.Context = ctx
+
 		tid, ti, err := tenantIdResolver(ctx)
 		if err != nil {
-			ctx.JSON(http.StatusForbidden, response{http.StatusForbidden, nil, err.Error()})
-			//ctx.Abort()
+			ctx.JSON(http.StatusForbidden, responseData{
+				Code: http.StatusForbidden,
+				Msg:  err.Error(),
+			})
 			return
 		}
 		mc.TenantId = tid
 		mc.TenantInfo = ti
-		if db, exist := clientMap[tid]; exist {
-			mc.DB = db
-		} else {
-			ctx.JSON(http.StatusForbidden, response{http.StatusForbidden, nil, "租户状态异常"})
-			//ctx.Abort()
+
+		db, exist := clientMap[tid]
+		if !exist {
+			ctx.JSON(http.StatusForbidden, responseData{
+				Code: http.StatusForbidden,
+				Msg:  "租户状态异常",
+			})
 			return
 		}
+		mc.DB = db
 		mc.Reply = R(mc)
 		handler(mc)
 	}

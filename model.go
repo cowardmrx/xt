@@ -66,10 +66,3 @@ type tenantInfo struct {
 	UserId   string `header:"userId"`                      // 用户ID
 	TenantId string `header:"tenantId" binding:"required"` // 租户Id
 }
-
-// 返回数据包装
-type response struct {
-	Code int         `json:"code"`
-	Data interface{} `json:"data"`
-	Msg  string      `json:"message"`
-}
